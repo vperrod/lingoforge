@@ -100,6 +100,20 @@ describe('speak() when the MP3 is missing', () => {
     expect(spoken).toEqual(['Где метро?'])
   })
 
+  it('strips control characters and caps the length of Web Speech text', async () => {
+    const { spoken } = stubDeviceWithoutMp3()
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await speak('да\u0000\n\u001bнет' + 'а'.repeat(1000), 'ru-RU')
+    expect(spoken).toEqual(['да нет' + 'а'.repeat(494)])
+  })
+
+  it('logs the fallback', async () => {
+    stubDeviceWithoutMp3()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await speak('дом', 'ru-RU')
+    expect(warn).toHaveBeenCalledWith('[tts] fallback → Web Speech', audioUrl('дом', 'ru-RU'))
+  })
+
   it('resolves false when the device cannot synthesize speech either', async () => {
     stubDeviceWithoutMp3()
     vi.stubGlobal('window', {})

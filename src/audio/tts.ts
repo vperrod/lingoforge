@@ -74,6 +74,9 @@ export function stopSpeaking(): void {
 
 let voicesLoaded = false
 
+// Text can come from a local AI model. The cap clears the longest shipped passage.
+const MAX_SPOKEN_CHARS = 500
+
 function ensureVoices(): Promise<SpeechSynthesisVoice[]> {
   return new Promise((resolve) => {
     const synth = window.speechSynthesis
@@ -109,7 +112,8 @@ async function speakWebSpeech(text: string, lang: string, rate: number): Promise
   if (!('speechSynthesis' in window)) return false
   const synth = window.speechSynthesis
   synth.cancel()
-  const utterance = new SpeechSynthesisUtterance(text)
+  const spoken = text.replace(/\p{Cc}+/gu, ' ').slice(0, MAX_SPOKEN_CHARS)
+  const utterance = new SpeechSynthesisUtterance(spoken)
   utterance.lang = lang
   utterance.rate = rate
   // No voice for the language means the device would read Cyrillic with an
@@ -132,6 +136,10 @@ export async function speak(text: string, lang: string, rate = 0.9): Promise<boo
   const stopsBefore = stopCount
   const played = await playAudioFile(url)
   if (stopCount !== stopsBefore) return false
-  if (import.meta.env.DEV) console.log('[tts]', url, played ? 'mp3 ✓' : 'fallback → Web Speech')
-  return played || (await speakWebSpeech(text, lang, rate))
+  if (played) {
+    if (import.meta.env.DEV) console.log('[tts]', url, 'mp3 ✓')
+    return true
+  }
+  console.warn('[tts] fallback → Web Speech', url)
+  return speakWebSpeech(text, lang, rate)
 }
