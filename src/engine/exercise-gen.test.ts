@@ -267,3 +267,45 @@ describe('difficulty ramp', () => {
     }
   })
 })
+
+describe('capByKind caps across stages and crown levels', () => {
+  const combos = (['letters', 'tiles', 'typing'] as const).flatMap((stage) =>
+    [0, 1, 2, 3, 4, 5].map((crown) => ({ stage, crown })),
+  )
+  const allLessons = Object.values(courses).flatMap((course) =>
+    course.units.flatMap((u) => u.skills.flatMap((s) => s.lessons.map((l) => ({ course, l })))),
+  )
+  // Deliberately restated from capByKind, so loosening a cap there fails here.
+  const caps: Record<string, number> = { choice: 4, listening: 2, pattern: 2 }
+  const DEFAULT_CAP = 3
+
+  it.each(combos)('holds every cap on every lesson at $stage, crown $crown', ({ stage, crown }) => {
+    const maxTotal = stage === 'letters' ? 12 : 14
+    const violations = allLessons.flatMap(({ course, l }) => {
+      // The letter intro is prepended after capping, so it is not part of the capped body.
+      const body = generateLessonExercises(course, l, crown, stage).filter(
+        (e) => !(e.kind === 'choice' && (e.title === 'New letter' || e.title === 'Letters')),
+      )
+      const counts = new Map<string, number>()
+      for (const e of body) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1)
+      const over = [...counts]
+        .filter(([kind, n]) => n > (caps[kind] ?? DEFAULT_CAP))
+        .map(([kind, n]) => `${course.id}/${l.id}: ${n} ${kind}`)
+      return body.length > maxTotal ? [...over, `${course.id}/${l.id}: ${body.length} total`] : over
+    })
+    expect(violations).toEqual([])
+  })
+
+  it('holds the pattern cap when a lesson offers more pattern drills than it allows', () => {
+    if (!lesson?.patternIds?.length) throw new Error('fixture lesson needs a pattern')
+    // No shipped lesson yields more than 2 pattern drills, so repeat the pattern to overflow the cap.
+    const crowded = { ...lesson, patternIds: Array.from({ length: 4 }, () => lesson.patternIds![0]) }
+    const most = Math.max(
+      ...Array.from(
+        { length: 50 },
+        () => generateLessonExercises(ru, crowded, 1, 'tiles').filter((e) => e.kind === 'pattern').length,
+      ),
+    )
+    expect(most).toBe(caps.pattern)
+  })
+})
