@@ -35,6 +35,19 @@ describe('letterSchedule', () => {
     expect(spilled.length).toBeGreaterThan(0)
   })
 
+  it('gives a lesson with 10 new letters 6, and the next lesson the other 4', () => {
+    const lessons = ['l1', 'l2'].map((id) => ({ ...lesson1, id, vocabIds: ['w'] }))
+    const course = {
+      ...ru,
+      vocab: [{ ...ru.vocab[0], id: 'w', lemma: 'абвгдежзик' }],
+      units: [{ ...ru.units[0], skills: [{ ...ru.units[0].skills[0], lessons }] }],
+    }
+    expect([...letterSchedule(course)]).toEqual([
+      ['l1', ['а', 'б', 'в', 'г', 'д', 'е']],
+      ['l2', ['ж', 'з', 'и', 'к']],
+    ])
+  })
+
   it('places the rare letters ё щ ц in later units, not the beginner ones', () => {
     const beginnerIds = new Set(beginnerLessons.map((l) => l.id))
     const schedule = letterSchedule(ru)
