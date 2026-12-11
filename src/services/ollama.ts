@@ -76,6 +76,13 @@ function withTimeout(ms: number, signal?: AbortSignal): AbortSignal {
   return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
+// With stream: false Ollama sends no headers until it has finished, so a timeout
+// always rejects the fetch itself. Screens print e.message, so make it readable.
+function explainTimeout(e: unknown): never {
+  if ((e as Error)?.name === 'TimeoutError') throw new Error('Ollama timed out. Check the server and try again.')
+  throw e
+}
+
 export async function generate(prompt: string, system?: string, signal?: AbortSignal): Promise<string> {
   assertSecureEndpoint()
   const body: GenerateRequest = {
@@ -91,7 +98,7 @@ export async function generate(prompt: string, system?: string, signal?: AbortSi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: withTimeout(60_000, signal),
-  })
+  }).catch(explainTimeout)
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`)
   const data: GenerateResponse = await r.json()
   return data.response
@@ -172,7 +179,7 @@ export async function generateVision<T>(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: withTimeout(90_000, signal),
-  })
+  }).catch(explainTimeout)
   if (!r.ok) throw new Error(`Ollama vision ${r.status}: ${await r.text()}`)
   const data: GenerateResponse = await r.json()
   const raw = data.response

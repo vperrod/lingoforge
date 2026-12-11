@@ -125,3 +125,25 @@ describe('isSecureEndpoint', () => {
     expect(isSecureEndpoint(url)).toBe(expected)
   })
 })
+
+describe('request timeout', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const rejectWith = (name: string) =>
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new DOMException('raw browser text', name)))
+
+  it('reports a generate timeout in plain words', async () => {
+    rejectWith('TimeoutError')
+    await expect(generate('hi')).rejects.toThrow('Ollama timed out')
+  })
+
+  it('reports a vision timeout in plain words', async () => {
+    rejectWith('TimeoutError')
+    await expect(generateVision('hi', 'img', isObject)).rejects.toThrow('Ollama timed out')
+  })
+
+  it('leaves a caller cancellation as an AbortError', async () => {
+    rejectWith('AbortError')
+    await expect(generate('hi')).rejects.toMatchObject({ name: 'AbortError' })
+  })
+})
