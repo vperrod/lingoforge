@@ -3,8 +3,8 @@ Generate MP3 audio files for all LingoForge content using edge-tts neural voices
 Run from the project root: python scripts/gen-audio.py
 
 Files saved to public/audio/{lang}/{safe_text}.mp3
-  safe_text = text with '/' and '\\' replaced by '-' and '?'/'#' dropped
-              (they are legal in filenames but unfetchable in a URL)
+  safe_text = text with '/' and '\\' replaced by '-' and ?#%'" dropped
+              (unfetchable in a URL, or invalid/percent-encoded on some hosts)
 tts.ts uses the same safeText() transformation, no percent-encoding.
 When the browser fetches the URL, it auto-encodes Unicode → server decodes → matches file.
 
@@ -45,6 +45,8 @@ def safe_filename(text: str) -> str:
     a file named 'Где метро?.mp3' can never be fetched — the browser asks for
     'Где метро' and gets the SPA's index.html back. Dropping them keeps the URL
     whole; the synthesized speech is unaffected (edge-tts reads the real text).
+    Quotes are dropped too: '"' is invalid in Windows filenames and some CDNs
+    percent-encode both kinds.
     """
     return (
         text.replace("/", "-")
@@ -52,6 +54,8 @@ def safe_filename(text: str) -> str:
         .replace("?", "")
         .replace("#", "")
         .replace("%", "")
+        .replace("'", "")
+        .replace('"', "")
     )
 
 

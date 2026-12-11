@@ -15,6 +15,10 @@ describe('audioUrl', () => {
     expect(audioUrl('100%20', 'es-ES')).toContain('audio/es/10020.mp3')
   })
 
+  it('drops quotes, which are not safe on every host', () => {
+    expect(audioUrl(`l'a "b"`, 'es-ES')).toContain('audio/es/la b.mp3')
+  })
+
   it('replaces a slash, which would read as a directory', () => {
     expect(audioUrl('да/нет', 'ru-RU')).toContain('audio/ru/да-нет.mp3')
   })
@@ -26,14 +30,16 @@ function pythonSafeFilename(text: string): string {
   const src = readFileSync('scripts/gen-audio.py', 'utf-8')
   const body = src.split('def safe_filename')[1].split('\n\n\n')[0]
   const unescape = (s: string) => s.replace(/\\\\/g, '\\')
-  return [...body.matchAll(/\.replace\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\)/g)].reduce(
-    (acc, [, from, to]) => acc.split(unescape(from)).join(unescape(to)),
+  const literal = /("|')((?:\\.|(?!\1)[^\\])*)\1/.source
+  const call = new RegExp(`\\.replace\\(${literal}, ${literal.replaceAll('\\1', '\\3')}\\)`, 'g')
+  return [...body.matchAll(call)].reduce(
+    (acc, [, , from, , to]) => acc.split(unescape(from)).join(unescape(to)),
     text,
   )
 }
 
 describe('audio filename parity with scripts/gen-audio.py', () => {
-  const inputs = ['Где метро?', 'N#1', '100%20', 'да/нет', 'a\\b', '¿Dónde está?', 'plain', '?#%/\\']
+  const inputs = ['Где метро?', 'N#1', '100%20', 'да/нет', 'a\\b', '¿Dónde está?', 'plain', '?#%/\\', "Let's go", 'say "da"']
 
   it.each(inputs)('audioUrl matches safe_filename for %j', (text) => {
     const file = audioUrl(text, 'ru-RU').split('audio/ru/')[1]
