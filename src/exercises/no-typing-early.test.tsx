@@ -9,6 +9,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { courses } from '../content'
 import type { ExerciseInstance } from '../engine/exercise-gen'
 import { generateLessonExercises } from '../engine/exercise-gen'
+import { lessonStage } from '../engine/production-stage'
 import { reviewExercise } from '../engine/review-exercise'
 import { renderExercise } from './render'
 
@@ -75,5 +76,14 @@ describe('tiles stage (alphabet done, beginner units not)', () => {
     for (const vocab of ru.vocab.slice(0, 40)) {
       expect(inputCount(reviewExercise(ru, vocab, 'tiles', true))).toBe(0)
     }
+  })
+})
+
+describe('typing stage (beginner units done)', () => {
+  test('a third pass renders a text input', () => {
+    const completions = Object.fromEntries(beginnerLessons.map((l) => [l.id, 2]))
+    const stage = lessonStage(ru, completions, 2)
+    const exercises = generateLessonExercises(ru, beginnerLessons[0], 2, stage)
+    expect(exercises.reduce((n, exercise) => n + inputCount(exercise), 0)).toBeGreaterThan(0)
   })
 })
