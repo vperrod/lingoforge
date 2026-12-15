@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toCspOllamaOrigin } from './ollama-url'
+import { assertLanResolution, toCspOllamaOrigin } from './ollama-url'
 
 describe('toCspOllamaOrigin', () => {
   it.each([
@@ -25,5 +25,28 @@ describe('toCspOllamaOrigin', () => {
     'not a url',
   ])('rejects %s', (input) => {
     expect(() => toCspOllamaOrigin(input)).toThrow()
+  })
+})
+
+describe('assertLanResolution', () => {
+  const resolvesTo = (...addresses: string[]) => async () => addresses.map((address) => ({ address }))
+
+  it.each([['192.168.1.20'], ['127.0.0.1'], ['::1'], ['fe80::1%eth0'], ['fd12:3456::1']])(
+    'accepts a .local name resolving to %s',
+    async (address) => {
+      await expect(assertLanResolution('https://box.local', resolvesTo(address))).resolves.toBeUndefined()
+    },
+  )
+
+  it.each([[['8.8.8.8']], [['192.168.1.20', '8.8.8.8']], [['2606:4700::1111']], [['::ffff:8.8.8.8']], [[]]])(
+    'rejects a .local name resolving to %j',
+    async (addresses) => {
+      await expect(assertLanResolution('https://box.local', resolvesTo(...addresses))).rejects.toThrow()
+    },
+  )
+
+  it('rejects a .local name that cannot be resolved', async () => {
+    const fail = () => Promise.reject(new Error('ENOTFOUND'))
+    await expect(assertLanResolution('https://box.local', fail)).rejects.toThrow()
   })
 })

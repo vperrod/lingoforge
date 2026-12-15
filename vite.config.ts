@@ -1,10 +1,11 @@
 /// <reference types="vitest/config" />
+import { lookup } from 'node:dns/promises'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { viteSingleFile } from 'vite-plugin-singlefile'
-import { toCspOllamaOrigin } from './src/services/ollama-url'
+import { assertLanResolution, toCspOllamaOrigin } from './src/services/ollama-url'
 
 // `npm run build:single` produces one self-contained HTML file (no PWA/SW —
 // service workers don't run on file://)
@@ -16,11 +17,12 @@ const stripCspMeta = {
     html.replace(/\s*<meta\s+http-equiv="Content-Security-Policy"[\s\S]*?\/>/, ''),
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode }) => {
   const singleFile = mode === 'singlefile'
   const ollamaUrl = toCspOllamaOrigin(
     loadEnv(mode, process.cwd(), 'VITE_').VITE_OLLAMA_URL || 'http://localhost:11434',
   )
+  await assertLanResolution(ollamaUrl, (host) => lookup(host, { all: true }))
 
   // Keeps the CSP connect-src in sync with services/ollama.ts's BASE_URL so a
   // build pointed at a remote Ollama instance (VITE_OLLAMA_URL) doesn't get
