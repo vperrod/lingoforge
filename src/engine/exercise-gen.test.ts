@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { courses, getLesson } from '../content'
 import { isCorrectAnswer } from './answer-check'
 import {
+  capByKind,
   errorCorrectionExercise,
   generateLessonExercises,
   letterPool,
@@ -307,5 +308,57 @@ describe('capByKind caps across stages and crown levels', () => {
       ),
     )
     expect(most).toBe(caps.pattern)
+  })
+})
+
+describe('capByKind boundaries', () => {
+  type Kind = ExerciseInstance['kind']
+  const make = (kind: Kind, n: number) =>
+    Array.from({ length: n }, (_, i) => ({ kind, id: `${kind}-${i}` }) as unknown as ExerciseInstance)
+  const countOf = (out: ExerciseInstance[], kind: Kind) => out.filter((e) => e.kind === kind).length
+
+  it.each([
+    { kind: 'choice', cap: 4 },
+    { kind: 'listening', cap: 2 },
+    { kind: 'pattern', cap: 2 },
+    { kind: 'spell', cap: 3 },
+  ] as { kind: Kind; cap: number }[])('keeps exactly $cap of $kind when offered $cap', ({ kind, cap }) => {
+    expect(countOf(capByKind(make(kind, cap), 99), kind)).toBe(cap)
+  })
+
+  it.each([
+    { kind: 'choice', cap: 4 },
+    { kind: 'listening', cap: 2 },
+    { kind: 'pattern', cap: 2 },
+    { kind: 'spell', cap: 3 },
+  ] as { kind: Kind; cap: number }[])('drops the extra when $kind is offered $cap + 1', ({ kind, cap }) => {
+    expect(countOf(capByKind(make(kind, cap + 1), 99), kind)).toBe(cap)
+  })
+
+  it('returns an empty list for no exercises', () => {
+    expect(capByKind([], 14)).toEqual([])
+  })
+
+  it('keeps a kind that is absent absent', () => {
+    expect(countOf(capByKind(make('choice', 3), 14), 'spell')).toBe(0)
+  })
+
+  it('keeps every kind at its own cap when all kinds are over cap', () => {
+    const all = [...make('choice', 9), ...make('listening', 9), ...make('pattern', 9), ...make('spell', 9)]
+    const out = capByKind(all, 99)
+    expect([countOf(out, 'choice'), countOf(out, 'listening'), countOf(out, 'pattern'), countOf(out, 'spell')]).toEqual([4, 2, 2, 3])
+  })
+
+  it('still yields a playable lesson when only one kind is offered', () => {
+    expect(capByKind(make('choice', 10), 14)).toHaveLength(4)
+  })
+
+  it('trims to total after capping', () => {
+    expect(capByKind([...make('choice', 4), ...make('spell', 3)], 5)).toHaveLength(5)
+  })
+
+  it('orders survivors by TEACHING_ORDER when ordered', () => {
+    const out = capByKind([...make('spell', 3), ...make('choice', 4)], 99, true).map((e) => e.kind)
+    expect(out.lastIndexOf('choice')).toBeLessThan(out.indexOf('spell'))
   })
 })

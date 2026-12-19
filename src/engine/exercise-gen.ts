@@ -517,7 +517,7 @@ const TEACHING_ORDER: ExerciseInstance['kind'][] = [
  * cap, so "select the word" (choice/listening) can't dominate the way it used to.
  * `ordered` sorts what survives into TEACHING_ORDER instead of leaving it shuffled.
  */
-function capByKind(exercises: ExerciseInstance[], total: number, ordered = false): ExerciseInstance[] {
+export function capByKind(exercises: ExerciseInstance[], total: number, ordered = false): ExerciseInstance[] {
   const caps: Partial<Record<ExerciseInstance['kind'], number>> = {
     choice: 4, // recognition intros — capped so they don't flood the lesson
     listening: 2, // the only "pick what you hear" select; rest of listening is spell/dictation
