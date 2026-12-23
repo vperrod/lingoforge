@@ -1,6 +1,6 @@
 // Build-time guard for VITE_OLLAMA_URL, which vite.config.ts templates into the
-// CSP connect-src. Only local/LAN hosts are accepted so a tampered build env
-// can't widen the policy to an arbitrary origin.
+// CSP connect-src. Only loopback and *.local hosts are accepted so a tampered build
+// env can't point the app at an arbitrary address.
 const LAN_V4 = [
   /^127\./,
   /^10\./,
@@ -10,8 +10,7 @@ const LAN_V4 = [
 ]
 
 export function isLocalHost(hostname: string): boolean {
-  if (hostname === 'localhost' || hostname === '[::1]' || hostname.endsWith('.local')) return true
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) && LAN_V4.some((re) => re.test(hostname))
+  return ['localhost', '127.0.0.1', '[::1]'].includes(hostname) || hostname.endsWith('.local')
 }
 
 // Link-local (fe80::/10) and unique-local (fc00::/7); mDNS often answers with these.
@@ -33,7 +32,7 @@ export async function assertLanResolution(
   }
 }
 
-/** Returns the bare origin to put in the CSP, or throws if the URL isn't a local/LAN origin. */
+/** Returns the bare origin to put in the CSP, or throws if the URL isn't a loopback/.local origin. */
 export function toCspOllamaOrigin(raw: string): string {
   let url: URL
   try {
@@ -45,7 +44,7 @@ export function toCspOllamaOrigin(raw: string): string {
     throw new Error(`VITE_OLLAMA_URL must be http(s): ${JSON.stringify(raw)}`)
   }
   if (!isLocalHost(url.hostname)) {
-    throw new Error(`VITE_OLLAMA_URL host must be localhost or a LAN address: ${JSON.stringify(raw)}`)
+    throw new Error(`VITE_OLLAMA_URL host must be loopback or a .local name: ${JSON.stringify(raw)}`)
   }
   // Same rule as isSecureEndpoint in ollama.ts: plain http only for loopback, or every AI request is blocked at runtime.
   if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {

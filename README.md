@@ -73,8 +73,8 @@ running" notice instead of a broken screen.
 To point a build at a remote Ollama instance (LAN device, self-hosted server)
 instead of `localhost:11434`, set `VITE_OLLAMA_URL` before `npm run build` —
 it's baked into both the client code and the CSP `connect-src` at build time.
-The build fails unless the host is `localhost`, a `*.local` name or a
-loopback/private LAN IPv4 address.
+The build fails unless the host is `localhost`, `127.0.0.1`, `[::1]` or a
+`*.local` name (LAN IP addresses are refused; use the machine's `.local` name).
 A `*.local` name must also resolve, on the build machine, to loopback or LAN
 addresses only.
 
