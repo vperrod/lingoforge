@@ -84,6 +84,12 @@ describe('courseStage', () => {
     expect(courseStage(ru, tab)).toBe('tiles')
   })
 
+  it('holds typing back while one beginner lesson is unfinished, even with every letter met', () => {
+    const oneShort: Record<string, number> = { ...beginnerDone, 'alpha-unique': 1, 'alpha-new-shapes': 1, 'alpha-false-friends': 1, 'alpha-identical': 1 }
+    delete oneShort[beginnerLessons.at(-1)!.id]
+    expect(courseStage(ru, oneShort)).toBe('tiles')
+  })
+
   it('starts Spanish (Latin script) at tiles', () => {
     expect(courseStage(courses.es, {})).toBe('tiles')
   })
