@@ -89,7 +89,9 @@ else
 fi
 
 echo "==> build"
-npm run build
+# Production is a public site: pin the AI server to the visitor's own machine, so
+# an inherited env var or .env file cannot send prompts and camera frames elsewhere.
+VITE_OLLAMA_URL=http://localhost:11434 npm run build
 
 echo "==> deploy to Cloudflare Pages"
 CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$ACCOUNT_ID" \

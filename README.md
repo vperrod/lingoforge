@@ -83,6 +83,9 @@ addresses only.
 > control on a network you trust (localhost, or a LAN host), preferably over
 > HTTPS. Never expose an Ollama port to the public internet, and never set
 > `VITE_OLLAMA_URL` to a third-party host.
+>
+> `scripts/deploy.sh` (the public site) always builds with `http://localhost:11434`
+> and ignores `VITE_OLLAMA_URL`; the override is for your own builds only.
 
 ## Adding content
 
