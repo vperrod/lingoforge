@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { afterEach, describe, it, expect, vi } from 'vitest'
+import { courses } from '../content'
 import { audioUrl, speak, stopSpeaking } from './tts'
 
 describe('audioUrl', () => {
@@ -24,26 +25,35 @@ describe('audioUrl', () => {
   })
 })
 
-// gen-audio.py can't be imported (it needs edge_tts), so apply the .replace()
-// chain written in its safe_filename() source to the same inputs.
-function pythonSafeFilename(text: string): string {
-  const src = readFileSync('scripts/gen-audio.py', 'utf-8')
-  const body = src.split('def safe_filename')[1].split('\n\n\n')[0]
-  const unescape = (s: string) => s.replace(/\\\\/g, '\\')
-  const literal = /("|')((?:\\.|(?!\1)[^\\])*)\1/.source
-  const call = new RegExp(`\\.replace\\(${literal}, ${literal.replaceAll('\\1', '\\3')}\\)`, 'g')
-  return [...body.matchAll(call)].reduce(
-    (acc, [, , from, , to]) => acc.split(unescape(from)).join(unescape(to)),
-    text,
-  )
+// Run the real safe_filename(), so any change to it is compared, not only its
+// .replace() calls. edge_tts is stubbed because nothing is synthesized.
+const PY_RUNNER = `
+import json, runpy, sys, types
+sys.modules["edge_tts"] = types.ModuleType("edge_tts")
+safe_filename = runpy.run_path("scripts/gen-audio.py")["safe_filename"]
+print(json.dumps([safe_filename(t) for t in json.load(sys.stdin)]))
+`
+
+function pythonSafeFilenames(texts: string[]): string[] {
+  const run = spawnSync('python3', ['-c', PY_RUNNER], {
+    input: JSON.stringify(texts),
+    encoding: 'utf-8',
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+  })
+  if (run.status !== 0) throw new Error(run.stderr)
+  return JSON.parse(run.stdout)
 }
 
 describe('audio filename parity with scripts/gen-audio.py', () => {
-  const inputs = ['Где метро?', 'N#1', '100%20', 'да/нет', 'a\\b', '¿Dónde está?', 'plain', '?#%/\\', "Let's go", 'say "da"']
+  const edgeCases = ['Где метро?', 'N#1', '100%20', 'да/нет', 'a\\b', '¿Dónde está?', ' Plain. ', '?#%/\\', "Let's go", 'say "da"']
+  const lessonTexts = Object.values(courses).flatMap((c) =>
+    c.units.flatMap((u) => u.skills.flatMap((s) => s.lessons.flatMap((l) => l.sentences.map((x) => x.text)))),
+  )
 
-  it.each(inputs)('audioUrl matches safe_filename for %j', (text) => {
-    const file = audioUrl(text, 'ru-RU').split('audio/ru/')[1]
-    expect(file).toBe(`${pythonSafeFilename(text)}.mp3`)
+  it('audioUrl matches safe_filename for edge cases and every lesson sentence', () => {
+    const texts = [...edgeCases, ...lessonTexts]
+    const files = texts.map((t) => audioUrl(t, 'ru-RU').split('audio/ru/')[1])
+    expect(files).toEqual(pythonSafeFilenames(texts).map((name) => `${name}.mp3`))
   })
 })
 
